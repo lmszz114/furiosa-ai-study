@@ -1,13 +1,32 @@
 # 261201 복습 — PyTorch 선형회귀: GPU · 평가 · 예측
 
-> 어제 만든 선형회귀 학습 루프(torch04_1)에 **① GPU로 올리기(`.to(DEVICE)`), ② 평가 단계(`model.eval()` + `torch.no_grad()`), ③ 새 값 예측** 을 더한 확장판이다. Keras의 `model.evaluate`·`model.predict`에 해당하는 부분을 PyTorch에서 직접 구현한다.
+> 어제 만든 선형회귀 학습 루프(torch04_1)에 **① GPU로 올리기(`.to(DEVICE)`), ② 평가 단계(`model.eval()` + `torch.no_grad()`), ③ 새 값 예측** 을 더한 확장판이다. Keras의 `model.evaluate`·`model.predict`에 해당하는 부분을 PyTorch에서 직접 구현한다. 더해, 어제 WSL(리눅스 우분투)에 설치한 데 이어 **Windows에 직접 PyTorch를 설치하는 방법**도 정리한다.
 
 ## 목차
+- [환경] Windows PyTorch 설치
 0. 어제(torch04_1)에서 추가된 것
 1. GPU 설정 — `DEVICE`와 `.to()`
 2. 학습 — `model.train()`
 3. 평가 — `model.eval()` + `torch.no_grad()`
 4. 예측 — 새 값 넣기
+
+---
+
+## [환경] Windows PyTorch 설치
+
+어제(11/30)는 **WSL(리눅스 우분투)** 에 설치했고, 오늘은 **윈도우에 직접** PyTorch를 설치하는 방법이다.
+
+```bash
+conda create -n torch215w python=3.11    # 윈도우용 conda 환경 (이름 끝 w = Windows, WSL의 torch215와 구분)
+activate torch215w                        # 환경 활성화
+
+# 윈도우 PyTorch 설치 — CUDA 빌드를 index-url로 지정
+pip3 install torch torchvision --index-url https://download.pytorch.org/whl/cu132
+```
+
+- **`conda create -n torch215w python=3.11`**: 윈도우용 가상환경을 만든다. 이름 끝의 `w`로 어제 만든 WSL 환경(`torch215`)과 구분한다.
+- **`activate torch215w`**: 윈도우(Anaconda Prompt)에서는 `conda activate` 대신 `activate`만으로도 환경을 켤 수 있다.
+- **`--index-url https://download.pytorch.org/whl/cu132`**(핵심): PyTorch를 **어느 CUDA 빌드로 받을지** 지정하는 공식 설치 주소다. `cu132`는 CUDA 13.2용 빌드를 뜻한다(실습 환경 기준 표기). WSL에선 `pip3 install torch torchvision`만으로 받았지만, **윈도우에선 `--index-url`로 CUDA 버전을 명시해 GPU 빌드를 받는다.** GPU 없이 CPU만 쓸 때는 `.../whl/cpu` 주소를 쓴다.
 
 ---
 
