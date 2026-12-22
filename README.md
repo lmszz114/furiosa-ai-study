@@ -1,4 +1,21 @@
 # furiosa-ai-study
+
+![교육](https://img.shields.io/badge/퓨리오사_AI_에이전트_전문교육-한컴·FuriosaAI-6E3AFF)
+![기간](https://img.shields.io/badge/2026.08~12-16주_640시간-1e3a8a)
+![상태](https://img.shields.io/badge/상태-수료_예정-success)
+
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
+![TensorFlow](https://img.shields.io/badge/TensorFlow-FF6F00?logo=tensorflow&logoColor=white)
+![Keras](https://img.shields.io/badge/Keras-D00000?logo=keras&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white)
+![XGBoost](https://img.shields.io/badge/XGBoost-006600)
+![pandas](https://img.shields.io/badge/pandas-150458?logo=pandas&logoColor=white)
+![NumPy](https://img.shields.io/badge/NumPy-013243?logo=numpy&logoColor=white)
+![LangChain](https://img.shields.io/badge/LangChain-1C3C3C?logo=langchain&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C)
+![FuriosaAI](https://img.shields.io/badge/FuriosaAI-NPU-6E3AFF)
+
 퓨리오사 AI 에이전트 전문교육(2026.08.31 ~ 12.24, 16주) 과정에서 매일 배운 코드와 복습 노트를 기록하는 레포지토리
 
 ---
