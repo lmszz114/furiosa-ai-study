@@ -41,9 +41,9 @@ furiosa-ai-study/
 | 11주차 | 11.09 ~ 11.13 | NPU LLM 성능 측정(Latency·TTFC·TPS·RPS·Prefill/Decode), 추론 최적화(연속 배칭·KV/프리픽스 캐시·Overlap 스케줄링·서버 메트릭), HalvingGridSearchCV, 파이썬 map·lambda, 활성화 함수 8종, Softmax·경사하강법·학습률·TensorBoard |
 | 12주차 | 11.16 ~ 11.20 | 결측치 처리(보간·SimpleImputer·KNNImputer·IterativeImputer), pandas loc/iloc, Tool Calling(@tool·bind_tools·tool_calls)·파이썬 데코레이터, 배치 정규화(BatchNormalization), 퍼셉트론과 XOR 문제(단층 한계·다층 MLP) |
 | 13주차 | 11.23 ~ 11.27 | LangChain 에이전트(create_agent·tool 자동 실행 루프·recursion_limit), 앙상블(Bagging·Voting·Stacking)·LightGBM·CatBoost, 모델 저장/불러오기(joblib·pickle·xgboost), 조기 종료(early stopping), 상관계수(df.corr·heatmap) |
-| 14주차 | 11.30 ~ 12.04 | PyTorch 전환(환경세팅 WSL/conda, 텐서·device, nn.Linear·학습루프 5단계), GPU·평가(no_grad)·예측, 표준화·nn.Sequential 은닉층·MLP, 역전파 손계산, 이진분류(Sigmoid·BCELoss)·회귀(MSE), 활성화 함수(ReLU·SiLU) |
-| 15주차 | 12.07 ~ 12.11 | PyTorch 다중분류(CrossEntropyLoss·argmax·정수 라벨), 랜덤 시드 고정, 파이썬 클래스·상속(super), nn.Module 모델 클래스(__init__·forward) |
-| 16주차 | 12.14 ~ 12.18 | PyTorch DataLoader·TensorDataset(배치 처리 표준화), Dropout(과적합 방지) |
+| 14주차 | 11.30 ~ 12.04 | 협약기업 PoC 진행 |
+| 15주차 | 12.07 ~ 12.11 | 협약기업 PoC 진행 |
+| 16주차 | 12.14 ~ 12.18 | 협약기업 PoC 진행 |
 
 *(매주 업데이트 예정)*
 
