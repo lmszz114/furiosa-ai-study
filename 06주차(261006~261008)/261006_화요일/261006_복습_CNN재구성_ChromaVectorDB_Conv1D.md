@@ -60,6 +60,8 @@ pip install langchain-community    # TextLoader 등 문서 로더
 pip install langchain-chroma       # Chroma VectorDB 연동
 ```
 
+> (보충) `langchain-community`는 지원 종료 수순이라 불러오면 '더는 활발히 관리하지 않는다'는 경고가 뜬다([안내 이슈](https://github.com/langchain-ai/langchain-community/issues/674)). 실습 코드는 아직 동작하지만 새로 만들 때는 `langchain-chroma`처럼 따로 나온 패키지를 쓰거나, 텍스트 파일은 직접 읽어 `Document`로 만드는 편이 낫다.
+
 ### rag11_Chroma01_save — 저장까지
 ```python
 from langchain_community.document_loaders import TextLoader

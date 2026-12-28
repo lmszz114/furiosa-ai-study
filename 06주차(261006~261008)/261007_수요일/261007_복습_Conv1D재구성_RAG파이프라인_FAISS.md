@@ -110,6 +110,7 @@ print(response.keys())        # dict_keys(['input', 'context', 'answer'])
 print(response['answer'])     # 최종 답변
 ```
 - **`create_stuff_documents_chain`**: 검색된 문서를 프롬프트의 `{context}`에 **밀어넣어(stuff)** 모델에 전달.
+- (보충) 두 함수가 든 `langchain_classic`은 예전 기능을 모아 둔 패키지다. 새 코드에서는 검색 → 붙이기 → LLM 호출을 직접 쓰는 편이 중간 결과를 보기도 쉽다.
 - **`create_retrieval_chain(retriever, docu_chain)`**: **검색(retriever) → 생성(docu_chain)** 을 하나로 묶은 **RAG 체인**. `invoke({"input": 질문})` 하면 알아서 검색+답변.
 - 결과는 딕셔너리: **`input`(질문)·`context`(검색된 근거)·`answer`(최종 답변)**.
 - 프롬프트에 **"정보 없으면 '답변할 수 없습니다'"** 를 넣어 환각(지어내기)을 억제 — RAG의 목적과 맞는 올바른 프롬프트.
@@ -163,7 +164,7 @@ print(faiss_index.d)    # 1536
 db = FAISS.from_documents(documents=split_doc1 + split_doc2, embedding=embeddings)
 db.save_local(folder_path=DB_PATH, index_name='faiss_index17')   # 로컬 파일로 저장
 ```
-- **`faiss.IndexFlatL2(차원)`**: **L2(유클리드) 거리**로 벡터 유사도를 재는 인덱스. 차원은 임베딩 차원(1536)과 같아야 함.
+- **`faiss.IndexFlatL2(차원)`**: **L2(유클리드) 거리**로 벡터 유사도를 재는 인덱스. 차원은 임베딩 차원(1536)과 같아야 함. (보충) 이 코드의 `faiss_index`는 만들기만 하고 쓰지 않는다. `FAISS.from_documents`가 안에서 같은 종류의 인덱스를 새로 만들므로 이 줄은 차원을 확인하는 용도다.
 - **`FAISS.from_documents`** → **`save_local(folder_path, index_name)`**: 파일로 저장(Chroma의 persist_directory와 유사한 역할).
 
 ### 불러오기 (rag17_FAISS_2_load)

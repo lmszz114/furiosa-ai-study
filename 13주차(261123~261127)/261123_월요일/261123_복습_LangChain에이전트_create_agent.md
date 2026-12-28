@@ -85,12 +85,12 @@ questions = ("65에서 35를 뺀 후,"
 
 result = agent.invoke(
     {"messages": [{"role":"user", "content":questions}]},
-    config={"recursion_limit":20},      # ★ 에이전트 반복 횟수 상한
+    config={"recursion_limit":20},      # ★ 그래프 단계 수 상한
 )
 ```
 
 - **연쇄 처리**: `subtract(65,35)=30` → `multiply(30,3)=90` → `add(90,10)=100`을 **차례로** 호출한다. 각 단계 결과가 다음 도구의 입력이 된다(이것이 에이전트의 핵심 — 스스로 여러 스텝을 잇는다).
-- **`config={"recursion_limit":20}`**: 에이전트가 "생각 ↔ 도구 호출"을 **최대 몇 번까지 반복할지** 정하는 상한이다. 복잡한 질문에서 단계가 많아지거나, 잘못돼 **무한 반복**에 빠지는 것을 막는 안전장치다. 단계 수에 비해 너무 작으면 중간에 멈춰 답을 못 낸다.
+- **`config={"recursion_limit":20}`**: 그래프가 나아갈 수 있는 **단계(super-step) 수의 상한**이다. LLM 호출이 한 단계, 도구 실행이 한 단계이므로 "생각 ↔ 도구 호출" 왕복 횟수는 그 절반쯤이다(9로 두고 끝나지 않는 도구를 주면 도구를 4번 부르고 `GraphRecursionError`가 난다). 복잡한 질문에서 단계가 많아지거나, 잘못돼 **무한 반복**에 빠지는 것을 막는 안전장치다. 단계 수에 비해 너무 작으면 중간에 멈춰 답을 못 낸다.
 - **`(...문자열...)` 괄호 묶기**: 줄바꿈으로 나눠 쓴 문자열들은 파이썬에서 **자동으로 하나로 이어진다**(암시적 문자열 연결). 긴 질문·프롬프트를 여러 줄로 보기 좋게 적는 방법이다.
 
 ## 4. f38 — 도구 실행 오류 처리
@@ -115,6 +115,7 @@ except Exception as e:
 ```
 
 - **두 겹의 대비**: ① **`system_prompt`** 에 "실패하면 오류를 설명하라"고 지침을 줘 에이전트가 사용자에게 상황을 말로 설명하게 하고, ② 그래도 예외가 터질 경우를 대비해 **`try/except`** 로 프로그램이 멈추지 않게 한다.
+- **(보충) ①만으로는 부족하다.** `create_agent`에서 도구가 던진 예외는 LLM에게 전달되지 않고 그대로 밖으로 터진다. 그래서 LLM은 오류를 설명할 기회가 없고 ②가 잡는다. LLM이 오류를 읽고 설명하게 하려면 도구 안에서 `try/except`로 잡아 `"0으로 나눌 수 없습니다"` 같은 글을 `return`하거나, `langchain.agents.middleware`의 `wrap_tool_call`로 예외를 `ToolMessage`로 바꿔 준다. (LLM이 도구를 부르지 않고 스스로 "나눌 수 없다"고 답하는 경우도 있다.)
 - **`except`를 둘로**: `ValueError`(값 관련 오류)를 먼저 잡고, 그 외 모든 예외는 `Exception`으로 받아 **오류 종류(`type(e).__name__`)와 내용**을 출력한다. 구체적 예외를 먼저, 포괄적 예외를 뒤에 두는 것이 순서다.
 
 ## 5. f39 — 완성형 대화 에이전트(함수화 + 입력 루프)
@@ -157,4 +158,4 @@ while True:                                 # ③ 대화형 입력 루프
 
 ## 한 줄 요약
 
-> **`create_agent(model, tools, system_prompt)`** 는 지난주 손으로 하던 Tool Calling("결정→실행→재판단")을 **자동 반복 루프**로 묶은 에이전트를 만든다. `agent.invoke({"messages":[...]})`의 결과 **`result["messages"]`** 에는 대화 전 과정(HumanMessage·도구를 부른 AIMessage·실행 결과 ToolMessage·최종 AIMessage)이 쌓이고, **`isinstance(msg, AIMessage) and msg.tool_calls`** 로 어떤 도구를 어떤 인자로 불렀는지 추적한다. 도구가 여럿이면 독스트링을 보고 **질문마다 맞는 도구를 스스로 고르며**(f36), 다단계 질문은 앞 결과를 다음 계산에 넘겨 **도구를 순서대로 여러 번** 호출한다(f37, `recursion_limit`으로 반복 상한). 오류는 **system_prompt 지침 + `try/except`** 두 겹으로 대비하고(f38), 역할을 구체화한 프롬프트·`run_agent()` 함수화·`while input()` 루프를 합치면 **대화형 계산 에이전트**가 된다(f39).
+> **`create_agent(model, tools, system_prompt)`** 는 지난주 손으로 하던 Tool Calling("결정→실행→재판단")을 **자동 반복 루프**로 묶은 에이전트를 만든다. `agent.invoke({"messages":[...]})`의 결과 **`result["messages"]`** 에는 대화 전 과정(HumanMessage·도구를 부른 AIMessage·실행 결과 ToolMessage·최종 AIMessage)이 쌓이고, **`isinstance(msg, AIMessage) and msg.tool_calls`** 로 어떤 도구를 어떤 인자로 불렀는지 추적한다. 도구가 여럿이면 독스트링을 보고 **질문마다 맞는 도구를 스스로 고르며**(f36), 다단계 질문은 앞 결과를 다음 계산에 넘겨 **도구를 순서대로 여러 번** 호출한다(f37, `recursion_limit`으로 단계 수 상한). 오류는 **system_prompt 지침 + `try/except`** 로 대비하되 도구 예외를 LLM이 설명하게 하려면 글로 바꿔 돌려줘야 하고(f38), 역할을 구체화한 프롬프트·`run_agent()` 함수화·`while input()` 루프를 합치면 **대화형 계산 에이전트**가 된다(f39).

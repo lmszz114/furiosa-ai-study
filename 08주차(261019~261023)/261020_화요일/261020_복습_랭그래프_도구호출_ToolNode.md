@@ -97,12 +97,11 @@ print("AI : ", response["messages"][-1].content)   # 마지막 메시지(최종 
 ```
 `messages[-1]`은 쌓인 메시지 중 **맨 마지막**, 즉 최종 답변이다.
 
-**정확한 이해를 위한 보충(추측 포함).** 이 파일은 `llm_with_tools = llm.bind_tools(tools)`로 도구를 묶어 두었지만, 정작 `chatbot` 노드 안에서는 `llm.invoke(...)`로 **도구가 묶이지 않은 원래 llm**을 호출한다. 도구 호출은 "도구가 묶인 LLM"만 만들어 내므로, 이 상태 그대로면 LLM이 도구 호출을 만들지 못해 `tools_condition`이 항상 END로 빠지고 **실제 검색이 일어나지 않을 가능성이 크다.** 도구가 실제로 작동하게 하려면 노드에서 `llm_with_tools`를 호출해야 한다.
+**(보충) 이 파일은 도구가 불리지 않는다.** 이 파일은 `llm_with_tools = llm.bind_tools(tools)`로 도구를 묶어 두었지만, 정작 `chatbot` 노드 안에서는 `llm.invoke(...)`로 **도구가 묶이지 않은 원래 llm**을 호출한다. 도구 호출은 "도구가 묶인 LLM"만 만들어 내므로, 이 상태 그대로면 `tools_condition`이 늘 END로 빠지고 **검색이 일어나지 않는다.** 같은 구조의 작은 예제를 로컬 모델로 돌려 확인했다. 오류는 나지 않고, 도구를 거치지 않은 채 값을 지어내 답했다. 그래서 답만 보지 말고 `messages`에 `ToolMessage`가 있는지 확인해야 한다. 도구가 실제로 작동하게 하려면 노드에서 `llm_with_tools`를 호출해야 한다.
 ```python
 def chatbot(state : State):
     return {"messages" : [llm_with_tools.invoke(state["messages"])]}   # llm → llm_with_tools
 ```
-(강사가 다음 단계에서 고치려고 남겨둔 것일 수 있으니, 수업 진행을 확인하고 의도와 맞춰 보면 된다.)
 
 ---
 
@@ -125,6 +124,7 @@ exit()   # 여기서 멈춤 — 도구 단독 동작만 확인
 ```
 
 - **DuckDuckGo 검색은 API 키가 필요 없고 무료**라는 점이 Tavily와 다르다(`ddgs` 패키지만 설치하면 된다). 쓰는 방식(`도구.invoke({"query": ...})`)은 Tavily와 똑같다. **도구만 바꿔 끼우면 나머지 그래프 구조는 그대로** 쓸 수 있다.
+- **(보충) `max_result=5`는 효과가 없다.** 이런 이름의 인자가 없어 오류 없이 무시된다(기본값이 마침 5라 결과는 같다). 개수를 바꾸려면 `DuckDuckGoSearchRun(api_wrapper=DuckDuckGoSearchAPIWrapper(max_results=3))`처럼 준다(`langchain_community.utilities`에서 가져온다).
 - **`exit()`** 는 프로그램을 그 줄에서 멈춘다. 아래 그래프 코드까지 가지 않고, 검색 도구가 잘 동작하는지만 먼저 확인하려고 둔 것이다.
 
 ### 3-2. lg06_02 — 도구 두 개를 함께
