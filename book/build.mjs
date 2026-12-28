@@ -49,7 +49,7 @@ mkdirSync(resolve(root, 'pdf'), { recursive: true });
 const b = await chromium.launch();
 
 async function render(pages) {
-  writeFileSync(tmp, `<!doctype html><html lang="ko"><meta charset="utf-8"><title>${footer || '차례'}</title>
+  writeFileSync(tmp, `<!doctype html><html lang="ko"><meta charset="utf-8"><title>${footer || '노드 하나에서 NPU까지'}</title>
 <base href="${pathToFileURL(root)}/">
 <link rel="stylesheet" href="node_modules/katex/dist/katex.min.css"><link rel="stylesheet" href="style.css"><style>@page { @bottom-left { content: "${footer}"; } }</style>
 <body>${multi ? cover : ''}${toc(pages)}${body}</body></html>`.replace(/href="#/g, `href="${pathToFileURL(tmp).href}#`));
