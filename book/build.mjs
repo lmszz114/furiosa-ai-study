@@ -1,5 +1,6 @@
 // 한 장만:       node build.mjs ch02          -> pdf/ch02.pdf
 // 여러 장 묶기:  node build.mjs ch01 ch02     -> pdf/book.pdf (표지와 차례 포함)
+// 책 전체:       node build.mjs intro $(seq -f 'ch%02g' 1 28) appA appB appC
 // 먼저 npm install을 실행한다. playwright(chromium)와 poppler(pdftotext)가 필요하다.
 import { createRequire } from 'module';
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'fs';
@@ -39,7 +40,7 @@ let n = 0;
 md.renderer.rules.heading_open = (t, i) => t[i].tag === 'h1' || t[i].tag === 'h2' ? `<${t[i].tag} id="h${n++}">` : `<${t[i].tag}>`;
 const body = src.map(s => `<section>${md.render(s)}</section>`).join('');
 // 부의 첫 장 앞에 부 이름을 넣는다
-const partAt = t => { let no = 1; for (const [r, [name, k]] of parts.entries()) { if (t.startsWith(`${no}장.`)) return `<p class="part">${r + 1}부 ${name}</p>`; no += k; } return ''; };
+const partAt = t => { if (t.startsWith('부록 A.')) return '<p class="part">부록</p>'; let no = 1; for (const [r, [name, k]] of parts.entries()) { if (t.startsWith(`${no}장.`)) return `<p class="part">${r + 1}부 ${name}</p>`; no += k; } return ''; };
 const toc = pages => multi ? `<nav class="toc"><p class="toc-title">차례</p>${heads.map((h, i) =>
   `${h.level === 1 ? partAt(h.text) : ''}<a class="l${h.level}" href="#h${i}"><span>${esc(h.text)}</span><i></i><b>${pages[i] ?? '00'}</b></a>`).join('')}</nav>` : '';
 const tmp = resolve(root, `.${ch}.html`);

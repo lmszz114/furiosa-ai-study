@@ -40,3 +40,6 @@ section + section, .toc + section { break-before: page; }
 .cover .title { font-size: 23.5px; font-weight: 800; letter-spacing: -.02em; }
 .cover .sub { font-size: 4.7px; } .cover .by { font-size: 4.2px; }
 .cover .no { font-size: 3.1px; opacity: .8; } .cover .part { font-size: 4.1px; font-weight: 700; }
+.gloss table { break-inside: auto; table-layout: fixed; width: 100%; } .gloss tr { break-inside: avoid; }
+.gloss th:nth-child(1) { width: 25%; } .gloss th:nth-child(3) { width: 15%; }
+.gloss i { font-style: normal; font-weight: 700; color: #2a5bd7; } .gloss tr:has(i) { break-after: avoid; }
