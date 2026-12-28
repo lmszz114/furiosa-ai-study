@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import MarkdownIt from 'markdown-it';
 import hljs from 'highlight.js';
 import katex from 'katex';
-import { cover } from './cover.mjs';
+import { cover, parts } from './cover.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -38,8 +38,10 @@ const heads = src.flatMap(s => [...s.replace(/^```[\s\S]*?^```/gm, '').matchAll(
 let n = 0;
 md.renderer.rules.heading_open = (t, i) => t[i].tag === 'h1' || t[i].tag === 'h2' ? `<${t[i].tag} id="h${n++}">` : `<${t[i].tag}>`;
 const body = src.map(s => `<section>${md.render(s)}</section>`).join('');
+// 부의 첫 장 앞에 부 이름을 넣는다
+const partAt = t => { let no = 1; for (const [r, [name, k]] of parts.entries()) { if (t.startsWith(`${no}장.`)) return `<p class="part">${r + 1}부 ${name}</p>`; no += k; } return ''; };
 const toc = pages => multi ? `<nav class="toc"><p class="toc-title">차례</p>${heads.map((h, i) =>
-  `<a class="l${h.level}" href="#h${i}"><span>${esc(h.text)}</span><i></i><b>${pages[i] ?? '00'}</b></a>`).join('')}</nav>` : '';
+  `${h.level === 1 ? partAt(h.text) : ''}<a class="l${h.level}" href="#h${i}"><span>${esc(h.text)}</span><i></i><b>${pages[i] ?? '00'}</b></a>`).join('')}</nav>` : '';
 const tmp = resolve(root, `.${ch}.html`);
 const out = resolve(root, `pdf/${ch}.pdf`);
 mkdirSync(resolve(root, 'pdf'), { recursive: true });
