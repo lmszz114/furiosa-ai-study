@@ -1,0 +1,13 @@
+{
+  "name": "furiosa-ai-study-book",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": {
+    "@kfonts/d2coding": "0.2.0",
+    "highlight.js": "^11",
+    "katex": "0.19.4",
+    "markdown-it": "^14",
+    "pretendard": "^1"
+  }
+}
