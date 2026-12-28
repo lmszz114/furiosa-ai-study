@@ -84,7 +84,7 @@ config = {"configurable" : {"thread_id" : "user01"}}
 
 # 첫번째 질문
 response = graph.invoke({
-    "messages" : [("user", "내 이름은 윤영선이야.")]},
+    "messages" : [("user", "내 이름은 홍길동이야.")]},
     config=config
     )
 print(response["messages"][-1].content)

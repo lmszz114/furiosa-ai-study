@@ -76,7 +76,7 @@ graph = graph_builder.compile()
 
 # 첫번째 질문
 response = graph.invoke({
-    "messages" : [("user", "내 이름은 윤영선이야.")]
+    "messages" : [("user", "내 이름은 홍길동이야.")]
 })
 print(response["messages"][-1].content)
 print("==================== 두번째 질문 ====================")
