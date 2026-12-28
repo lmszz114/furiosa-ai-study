@@ -26,3 +26,15 @@ section + section, .toc + section { break-before: page; }
 .toc a { display: flex; align-items: baseline; gap: 2mm; color: inherit; text-decoration: none; padding: .8mm 0; }
 .toc a.l1 { font-size: 12pt; font-weight: 700; margin-top: 6mm; } .toc a.l2 { padding-left: 5mm; }
 .toc i { flex: 1; border-bottom: .5pt dotted #8a93a3; } .toc b { font-weight: 400; }
+/* 판형과 쪽번호 */
+@page { size: 182mm 257mm; margin: 22mm 20mm 20mm 22mm;
+  @bottom-left { font: 7pt Pretendard, sans-serif; color: #777; }
+  @bottom-right { content: counter(page); font: 7pt Pretendard, sans-serif; color: #777; } }
+@page cover { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+/* 표지 */
+@font-face { font-family: Pretendard; font-weight: 800; src: url(node_modules/pretendard/dist/public/static/Pretendard-ExtraBold.otf); }
+.cover { page: cover; break-after: page; width: 182mm; height: 257mm; overflow: hidden; }
+.cover svg { display: block; width: 182mm; height: 257mm; } .cover text { fill: #fff; font-family: Pretendard, sans-serif; }
+.cover .title { font-size: 23.5px; font-weight: 800; letter-spacing: -.02em; }
+.cover .sub { font-size: 4.7px; } .cover .by { font-size: 4.2px; }
+.cover .no { font-size: 3.1px; opacity: .8; } .cover .part { font-size: 4.1px; font-weight: 700; }

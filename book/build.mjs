@@ -1,5 +1,5 @@
 // 한 장만:       node build.mjs ch02          -> pdf/ch02.pdf
-// 여러 장 묶기:  node build.mjs ch01 ch02     -> pdf/book.pdf (차례 포함)
+// 여러 장 묶기:  node build.mjs ch01 ch02     -> pdf/book.pdf (표지와 차례 포함)
 // 먼저 npm install을 실행한다. playwright(chromium)와 poppler(pdftotext)가 필요하다.
 import { createRequire } from 'module';
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'fs';
@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import MarkdownIt from 'markdown-it';
 import hljs from 'highlight.js';
 import katex from 'katex';
+import { cover } from './cover.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -47,15 +48,13 @@ const b = await chromium.launch();
 async function render(pages) {
   writeFileSync(tmp, `<!doctype html><html lang="ko"><meta charset="utf-8"><title>${footer || '차례'}</title>
 <base href="${pathToFileURL(root)}/">
-<link rel="stylesheet" href="node_modules/katex/dist/katex.min.css"><link rel="stylesheet" href="style.css">
-<body>${toc(pages)}${body}</body></html>`.replace(/href="#/g, `href="${pathToFileURL(tmp).href}#`));
+<link rel="stylesheet" href="node_modules/katex/dist/katex.min.css"><link rel="stylesheet" href="style.css"><style>@page { @bottom-left { content: "${footer}"; } }</style>
+<body>${multi ? cover : ''}${toc(pages)}${body}</body></html>`.replace(/href="#/g, `href="${pathToFileURL(tmp).href}#`));
   const p = await b.newPage();
   await p.goto(pathToFileURL(tmp).href);
   await p.evaluate(() => document.fonts.ready);
   await p.pdf({
-    path: out, width: '182mm', height: '257mm', printBackground: true, displayHeaderFooter: true, outline: true, tagged: true,
-    margin: { top: '22mm', bottom: '20mm', left: '22mm', right: '20mm' }, headerTemplate: '<span></span>',
-    footerTemplate: `<div style="width:100%;padding:0 20mm 0 22mm;font:8px Pretendard,sans-serif;color:#777;display:flex;justify-content:space-between"><span>${footer}</span><span class="pageNumber"></span></div>`,
+    path: out, preferCSSPageSize: true, printBackground: true, outline: true, tagged: true,
   });
   await p.close();
 }
@@ -64,7 +63,7 @@ await render([]);
 if (multi) { // 한 번 찍어 제목이 놓인 쪽을 찾고 차례에 채워 다시 찍는다
   const squash = s => s.replace(/\s/g, '');
   const text = execFileSync('pdftotext', ['-layout', out, '-'], { encoding: 'utf8' }).split('\f').map(squash);
-  let from = text.findIndex((s, i) => i > 0 && s.includes(squash(heads[0].text)));
+  let from = text.findIndex((s, i) => i > 1 && s.includes(squash(heads[0].text)));
   const pages = heads.map(h => {
     const at = text.findIndex((s, i) => i >= from && s.includes(squash(h.text)));
     if (at < 0) throw new Error(`차례에 넣을 제목을 찾지 못했다: ${h.text}`);
