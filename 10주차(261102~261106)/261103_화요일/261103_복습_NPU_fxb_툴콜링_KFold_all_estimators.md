@@ -83,6 +83,8 @@ furiosa-llm serve furiosa-ai/Qwen3-8B-FP8 --devices npu:5 --host 0.0.0.0 --port 
 어제 배운 `furiosa-llm serve`에 옵션이 붙었다.
 - **`--devices npu:5`**: 여러 NPU 중 **5번 장치**에 모델을 올린다(장치를 지정해 분산·충돌 방지).
 - **`--host 0.0.0.0`**: 이 서버의 **모든 네트워크 주소에서 접속을 허용**한다. `127.0.0.1`(자기 자신만)과 달리 **외부(다른 기기)에서도** 이 API에 접속할 수 있게 연다.
+  - **(보충) 그대로 쓰면 위험하다.** 키가 없으므로 주소와 포트를 아는 누구나 우리 NPU를 쓸 수 있다. 되도록 `--host 127.0.0.1`로 띄우고, 내 PC에서 부를 때는 `ssh -L 8000:127.0.0.1:8000 furiosa-npu`로 통로를 만든다. 꼭 열어야 한다면 `--api-key`를 함께 준다.
+  - (참고) f03 실습 파일 위쪽 메모의 `--post 8000`은 `--port 8000`의 오타다.
 - **`--port 8000`**: API 서버가 쓸 포트 번호.
 
 ### 3-2. 컴파일한 로컬 fxb로 서빙
@@ -138,6 +140,7 @@ print(get_weather(**json.loads(tool_call.arguments)))   # 그 인자로 실제 �
 
 - **`tools`**: LLM에게 주는 "함수 설명서"다. 함수 이름·설명·인자(타입·필수 여부)를 JSON으로 적는다. LLM은 이 설명을 보고 "이 질문엔 어떤 함수가 맞는지, 인자는 뭘 넣을지"를 판단한다.
 - **`tool_choice`**: 어떤 함수를 쓸지 **강제 지정**한다(여기선 `get_weather` 고정). 지정하지 않으면 LLM이 알아서 고른다.
+  - **(보충)** LLM이 알아서 고르게(`'auto'`) 하려면 `furiosa-llm serve`에 `--enable-auto-tool-choice --tool-call-parser hermes`(Qwen3 기준)를 붙여야 한다. 강제 지정은 도구가 필요한 질문임을 이미 알 때만 쓴다. 상관없는 질문에 강제하면 엉뚱한 호출이 나오거나 끝없이 글을 이어 갈 수 있으므로 `max_tokens`도 정해 둔다.
 - **핵심 흐름**: LLM은 함수를 **직접 실행하지 않는다.** "`get_weather`를 `location=판교, unit=celsius`로 불러라"는 **지시(이름+인자)만** 만들어 준다(`tool_calls`). 그 인자를 꺼내(`json.loads`) **실제 파이썬 함수는 내가 실행**한다. "LLM은 무엇을 호출할지 정하고, 실행은 코드가 한다"가 툴 콜링의 핵심이다.
 - `temperature=0.0`은 매번 같은(일관된) 판단을 하도록 창의성을 0으로 둔 것이다.
 
@@ -244,4 +247,4 @@ for name, model in all:
 
 ## 8. 한 줄 요약
 
-> **NPU**: `fxb build`로 HF 모델을 NPU용으로 **컴파일(.fxb)** 해 두면 `furiosa-llm serve --fxb`로 빠르게 서빙할 수 있다(서빙 옵션 `--devices npu:5`로 장치 지정, `--host 0.0.0.0`로 외부 접속 허용). 셸 명령은 전부 **원격 서버에서** 실행하며, `.bash_profile`에 `source ~/.bashrc`를 넣어 접속 방식과 무관하게 설정이 적용되게 한다. NPU 모델로 **툴 콜링**도 되는데, LLM은 **어떤 함수를 어떤 인자로 호출할지만 정하고(tools/tool_choice→tool_calls), 실제 실행은 코드가** 한다. **K-Fold**는 전체(m02)보다 **train/test를 나눠 train만 교차검증하고 test로 최종 평가**(m03)하는 것이 올바르며, `cross_val_predict`로 예측값을 모아 실제값과 비교한다. **all_estimators**는 사이킷런의 모든 분류/회귀 모델(44·55개)을 for문으로 한 번에 돌려(try/except로 오류 모델은 건너뜀) 어떤 모델이 잘 맞는지 1차로 비교하는 도구다.
+> **NPU**: `fxb build`로 HF 모델을 NPU용으로 **컴파일(.fxb)** 해 두면 `furiosa-llm serve --fxb`로 빠르게 서빙할 수 있다(서빙 옵션 `--devices npu:5`로 장치 지정, `--host 0.0.0.0`은 키 없이 외부에 열리므로 되도록 `127.0.0.1`). 셸 명령은 전부 **원격 서버에서** 실행하며, `.bash_profile`에 `source ~/.bashrc`를 넣어 접속 방식과 무관하게 설정이 적용되게 한다. NPU 모델로 **툴 콜링**도 되는데, LLM은 **어떤 함수를 어떤 인자로 호출할지만 정하고(tools/tool_choice→tool_calls), 실제 실행은 코드가** 한다. **K-Fold**는 전체(m02)보다 **train/test를 나눠 train만 교차검증하고 test로 최종 평가**(m03)하는 것이 올바르며, `cross_val_predict`로 예측값을 모아 실제값과 비교한다. **all_estimators**는 사이킷런의 모든 분류/회귀 모델(44·55개)을 for문으로 한 번에 돌려(try/except로 오류 모델은 건너뜀) 어떤 모델이 잘 맞는지 1차로 비교하는 도구다.

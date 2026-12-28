@@ -65,7 +65,8 @@ print("평균 처리량:", round(1000/elapsed, 2), "tokens/s")
 # 추론시간: 6.92 초 / 평균 처리량: 144.51 tokens/s
 ```
 
-- **TPS = 출력 토큰 수 ÷ 걸린 시간**. 모델·하드웨어의 추론 속도를 나타내는 지표다(여기선 약 144 tokens/s).
+- **TPS = 출력 토큰 수 ÷ 걸린 시간**. 모델·하드웨어의 추론 속도를 나타내는 지표다(여기선 약 144 tokens/s로 계산됐다).
+- **(보충) 이 144.51은 정확한 값이 아니다.** 실제 출력 토큰 수가 아니라 **상한(`max_tokens=1000`)** 으로 나눴다. 답이 1000토큰보다 일찍 끝났다면 실제보다 부풀려진 값이다. 어떤 모델을 올렸는지도 기록에 없어 다른 측정값과 비교할 수 없다. 261109의 f17처럼 `usage_metadata["output_tokens"]`로 나눠야 한다.
 - **`time.perf_counter()`**: 정밀한 시간 측정용. 시작·끝을 재서 차이로 소요 시간을 구한다.
 - **생성 파라미터**:
   - `max_tokens`: 최대 출력 길이.
@@ -334,4 +335,4 @@ print("model.score :", model.score(x_test, y_test))  # test로 최종 평가
 
 ## 한 줄 요약
 
-> **NPU LLM**: OpenAI SDK 대신 **LangChain `ChatOpenAI`** 로도 NPU 서버에 붙을 수 있고(`base_url`만 로컬), `llm.invoke`/`llm.stream`으로 추론·스트리밍(조각씩 실시간 출력, `end=""`·`flush=True`)한다. 처리량은 **TPS = 출력토큰/시간**으로 재고, 반복되는 설정은 `get_llm()` 함수로 **모듈화**해 import 재사용한다. **파이썬 모듈/패키지**: `.py`는 모듈·폴더는 패키지이고 `import`로 재사용하는데, 파일 끝의 호출은 import 시에도 실행되므로 **`if __name__=='__main__':`** 으로 직접 실행 때만 돌게 막는다(핵심 관용구). `import 모듈` vs `from 모듈 import 함수`, 폴더는 `import 패키지.모듈`·`from 패키지 import 모듈`로 접근한다. **하이퍼파라미터 튜닝**: 수동 for문(m07)으로 모든 조합을 돌려 best를 찾던 것(test 점수로 골라 점수가 부풀려질 수 있음)을, **`GridSearchCV`(격자 탐색 + 교차검증)** 로 자동화해 `best_params_`·`best_score_`를 얻고 test로 최종 평가한다(조합 수 × fold 수만큼 학습하므로 느리지만 체계적).
+> **NPU LLM**: OpenAI SDK 대신 **LangChain `ChatOpenAI`** 로도 NPU 서버에 붙을 수 있고(`base_url`만 로컬), `llm.invoke`/`llm.stream`으로 추론·스트리밍(조각씩 실시간 출력, `end=""`·`flush=True`)한다. 처리량은 **TPS = 실제 출력토큰/시간**으로 재고(f06은 상한으로 나눠 부정확), 반복되는 설정은 `get_llm()` 함수로 **모듈화**해 import 재사용한다. **파이썬 모듈/패키지**: `.py`는 모듈·폴더는 패키지이고 `import`로 재사용하는데, 파일 끝의 호출은 import 시에도 실행되므로 **`if __name__=='__main__':`** 으로 직접 실행 때만 돌게 막는다(핵심 관용구). `import 모듈` vs `from 모듈 import 함수`, 폴더는 `import 패키지.모듈`·`from 패키지 import 모듈`로 접근한다. **하이퍼파라미터 튜닝**: 수동 for문(m07)으로 모든 조합을 돌려 best를 찾던 것(test 점수로 골라 점수가 부풀려질 수 있음)을, **`GridSearchCV`(격자 탐색 + 교차검증)** 로 자동화해 `best_params_`·`best_score_`를 얻고 test로 최종 평가한다(조합 수 × fold 수만큼 학습하므로 느리지만 체계적).

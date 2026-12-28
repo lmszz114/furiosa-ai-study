@@ -44,8 +44,8 @@ def get_cache_metrics():                       # 서버의 캐시 지표 읽기
     with urllib.request.urlopen(url, timeout=5) as response:
         data = response.read().decode("utf-8")
     # ... 아래 지표를 줄 단위로 파싱 ...
-    #   furiosa_llm_prefix_cache_hits    : 프리픽스 캐시 적중 횟수
-    #   furiosa_llm_prefix_cache_queries : 프리픽스 캐시 조회 횟수
+    #   furiosa_llm_prefix_cache_hits    : 프리픽스 캐시에서 다시 쓴 토큰 수
+    #   furiosa_llm_prefix_cache_queries : 프리픽스 캐시에서 찾아본 토큰 수
     #   furiosa_llm_kv_cache_usage_percent : KV 캐시 사용률
     # 적중률 = hits / queries * 100
 ```
@@ -77,7 +77,14 @@ for workers in [1, 2, 4, 8]:                 # 동시 요청 수를 1→2→4→
 - **`ThreadPoolExecutor(max_workers=N)`**: 스레드 N개로 작업을 **동시에** 돌리는 파이썬 도구. **`pool.map(함수, 리스트)`** 는 리스트의 각 항목에 함수를 병렬로 적용한다. `max_workers`가 동시 요청 수다.
 - **관찰 포인트**: 동시 요청 수(1→2→4→8)를 늘리면, 서버가 요청을 배칭해 처리하므로 **전체 처리량(TPS)이 늘어나는** 경향을 본다(하드웨어 한계까지). 요청을 하나씩 순차 처리할 때보다 효율적이다.
 - **`f21_2`** 는 `max_tokens=50`으로 줄이고 `lambda prompts: run_once(prompts, 50)`로 넘긴 버전이다(출력 토큰 수를 바꿔 비교).
-- (참고: 이 파일들은 `print`와 `avg_latency` 계산이 for 루프 밖에 있어 **마지막 `workers=8` 결과만** 출력되고, "평균 요청 지연" 출력은 값이 비어 있다. 측정 개념 이해가 목적이라 출력 위치는 넘어가도 된다.)
+- **(보충) 실습 파일은 비교가 되지 않는다.** `print`와 `avg_latency` 계산이 for 루프 밖에 있어 **마지막 `workers=8` 결과만** 나오고 "평균 요청 지연"은 비어 있다. 아래처럼 **루프 안으로 들여 써야** 1·2·4·8을 비교할 수 있다(위의 요약 코드는 고친 모양이다).
+
+```python
+    total_tokens = sum(r['output_tokens'] for r in results)
+    avg_latency = statistics.mean(r["elapsed"] for r in results)     # for 안쪽
+    print(f"동시 요청 {workers} / {total_tokens / elapsed:.2f} TPS / 평균 지연 {avg_latency:.2f}초")
+```
+
 
 ## 3. f22 — KV Cache (캐시 사용률 관찰)
 
@@ -111,7 +118,7 @@ for i, prompt in enumerate(prompts, 1):
 
 - **입력/출력을 길게 할수록**(프롬프트를 `*100`, `*300`으로 반복) 입력 토큰과 KV 캐시 사용률이 올라가는 것을 본다. 긴 출력(decode가 많음)도 시간을 크게 늘린다.
 - **`input("... Enter...")`**: 프로그램을 그 줄에서 **잠깐 멈춰** 사용자가 서버의 캐시 상태를 확인할 시간을 준다(엔터를 치면 계속).
-- **프리픽스 캐시(Prefix Cache)**: 여러 요청이 **같은 앞부분(접두사)** 을 공유하면 그 부분 계산을 재사용한다. `get_cache_metrics()`의 **적중률(hit rate)** 이 높을수록 재사용이 잘 돼 효율적이다.
+- **프리픽스 캐시(Prefix Cache)**: 여러 요청이 **같은 앞부분(접두사)** 을 공유하면 그 부분 계산을 재사용한다. **앞에서부터 똑같은 데까지만** 쓸 수 있으므로 바뀌지 않는 안내문을 앞에, 질문을 뒤에 둔다. `get_cache_metrics()`의 **적중률(hit rate)** 이 높을수록 재사용이 잘 돼 효율적이다.
 - **정리**: KV 캐시·프리픽스 캐시는 "이미 계산한 걸 다시 안 하려고 저장해 두는" 최적화다. 덕분에 빨라지지만 **메모리를 쓰므로**, 입력·출력이 길면 캐시 사용률(메모리)이 올라간다.
 
 ---

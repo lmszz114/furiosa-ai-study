@@ -17,7 +17,7 @@ NPU 서빙 엔진(furiosa-llm)이 요청을 처리하는 **스케줄링 방식 �
 
 - **Continuous Batching**(복습): 여러 사용자의 요청을 동적으로 묶어 NPU에서 처리하는 기술.
 - **Overlap Scheduling**: NPU가 **현재 배치를 처리하는 동안**, CPU가 **다음 배치를 미리 준비**하도록 겹쳐(overlap) 실행하는 최적화. 서버를 띄울 때 `--enable-overlap-scheduling` 옵션으로 켠다.
-- **Eager Scheduling**: 겹치지 않고 **순차 처리**하는 기본(default) 방식.
+- **Eager Scheduling**: CPU의 준비와 NPU의 계산을 **겹치지 않고 번갈아** 하는 기본(default) 방식. 요청을 하나씩 처리한다는 뜻이 아니다. 여러 요청을 묶는 연속 배칭은 두 방식 모두에서 한다.
 
 ```bash
 # 기본(eager)
@@ -38,6 +38,8 @@ for prompt in prompts:            # 8개 순차
   - 순차(f30_1): eager TPS 90.86 vs overlap 91.73 (거의 동일)
   - 동시 8요청(f30_2): eager 2.62초/611 TPS vs overlap 2.7초/594 TPS (이 경우 eager가 살짝 빠름)
 - **해석**: Overlap은 "NPU 연산과 CPU 준비 작업을 겹쳐" 이론상 빨라질 수 있지만, 이 실험 조건에선 차이가 미미했다. 어떤 방식이 유리한지는 **워크로드(요청 패턴·동시성)에 따라 달라진다.** (overlap이 늘 더 빠른 건 아니다.)
+- **(보충) 어느 쪽이 빠르다고 결론 낼 수 없다.** 방식마다 한 번씩만 쟀고 차이가 +1.0%, −2.9%로 작아 측정할 때마다 생기는 흔들림과 구분되지 않는다. 방식마다 다섯 번 이상 재고, 동시 요청을 32·64개로 늘려 비교해야 한다. 2026.4 판 문서에서 이 옵션은 실험 기능이며, 처리량이 좋아지는 대신 새 요청의 첫 토큰이 조금 늦어질 수 있다고 설명한다.
+- **같은 기록에서 배칭 효과는 뚜렷하다.** 순차 90.86 TPS와 동시 8요청 611 TPS는 약 6.7배 차이다.
 
 ---
 
@@ -156,4 +158,4 @@ tensorboard --logdir=c:/study/_save/tensorboard/
 
 ## 한 줄 요약
 
-> **NPU 스케줄링**: **Overlap**(NPU 연산 중 CPU가 다음 배치 준비, `--enable-overlap-scheduling`)과 **Eager**(순차, 기본)를 비교했는데 이 조건에선 차이가 미미했다(워크로드에 따라 다름). **Softmax**는 여러 출력을 합이 1인 확률 분포로 바꿔 **다중분류 출력층**에 쓴다(Sigmoid의 다중 버전). **경사하강법**은 손실 함수의 기울기(미분) 반대 방향으로 `x = x - lr*gradient`만큼 조금씩 이동해 최소점을 찾는 신경망 학습의 핵심 원리이고, **학습률(lr)** 은 그 보폭으로 너무 크면 발산·너무 작으면 느리다. **TensorBoard**는 `TensorBoard(log_dir=...)` 콜백으로 학습 과정을 기록하고 `tensorboard --logdir=경로`로 loss·acc 곡선을 브라우저에서 확인하는 시각화 도구다.
+> **NPU 스케줄링**: **Overlap**(NPU 연산 중 CPU가 다음 배치 준비, `--enable-overlap-scheduling`)과 **Eager**(겹치지 않음, 기본)를 비교했는데 한 번씩 잰 차이가 3% 안쪽이라 우열을 가릴 수 없었다. **Softmax**는 여러 출력을 합이 1인 확률 분포로 바꿔 **다중분류 출력층**에 쓴다(Sigmoid의 다중 버전). **경사하강법**은 손실 함수의 기울기(미분) 반대 방향으로 `x = x - lr*gradient`만큼 조금씩 이동해 최소점을 찾는 신경망 학습의 핵심 원리이고, **학습률(lr)** 은 그 보폭으로 너무 크면 발산·너무 작으면 느리다. **TensorBoard**는 `TensorBoard(log_dir=...)` 콜백으로 학습 과정을 기록하고 `tensorboard --logdir=경로`로 loss·acc 곡선을 브라우저에서 확인하는 시각화 도구다.
