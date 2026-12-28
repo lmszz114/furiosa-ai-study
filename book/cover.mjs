@@ -32,4 +32,4 @@ export const cover = `<div class="cover"><svg viewBox="0 0 182 257" xmlns="http:
 <text x="19.3" y="42" class="title">노드 하나에서</text><text x="19.3" y="68" class="title">NPU까지</text>
 <text x="20" y="83" class="sub">케라스와 PyTorch로 배우는 딥러닝</text>
 <text x="20" y="90" class="sub">그리고 RAG와 에이전트, NPU 서빙</text>
-<text x="20" y="243" class="by">lmszz114 지음</text></svg></div>`;
+<text x="20" y="243" class="by">이민수</text></svg></div>`;
