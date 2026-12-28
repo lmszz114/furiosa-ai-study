@@ -1,7 +1,9 @@
-// 사용법: npm install && node build.mjs ch02
-// playwright(chromium)가 설치되어 있어야 한다.
+// 한 장만:       node build.mjs ch02          -> pdf/ch02.pdf
+// 여러 장 묶기:  node build.mjs ch01 ch02     -> pdf/book.pdf (차례 포함)
+// 먼저 npm install을 실행한다. playwright(chromium)와 poppler(pdftotext)가 필요하다.
 import { createRequire } from 'module';
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'fs';
+import { execFileSync } from 'child_process';
 import { dirname, resolve } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import MarkdownIt from 'markdown-it';
@@ -11,7 +13,10 @@ import katex from 'katex';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const root = dirname(fileURLToPath(import.meta.url));
-const ch = process.argv[2] ?? 'ch02';
+const chapters = process.argv.slice(2);
+if (!chapters.length) throw new Error('장 이름을 적어야 한다. 예: node build.mjs ch02');
+const multi = chapters.length > 1;
+const ch = multi ? 'book' : chapters[0];
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 const md = new MarkdownIt({ html: true });
@@ -25,24 +30,48 @@ md.renderer.rules.fence = (t, i) => {
   return `<div class="code ${lang === 'output' ? 'output' : ''} ${long ? 'long' : ''}">${cap ? `<div class="cap">${esc(cap)}</div>` : ''}<pre>${body}</pre></div>`;
 };
 
-const src = readFileSync(resolve(root, `${ch}.md`), 'utf8');
-const title = src.match(/^# (.+)$/m)[1];
-const html = `<!doctype html><html lang="ko"><meta charset="utf-8"><title>${title}</title>
-<base href="${pathToFileURL(root)}/">
-<link rel="stylesheet" href="node_modules/katex/dist/katex.min.css"><link rel="stylesheet" href="style.css">
-<body>${md.render(src)}</body></html>`;
+const src = chapters.map(c => readFileSync(resolve(root, `${c}.md`), 'utf8'));
+const footer = multi ? '' : src[0].match(/^# (.+)$/m)[1];
+// 코드 블록 안의 # 주석은 제목이 아니므로 먼저 걷어 낸다
+const heads = src.flatMap(s => [...s.replace(/^```[\s\S]*?^```/gm, '').matchAll(/^(#{1,2}) (.+)$/gm)].map(m => ({ level: m[1].length, text: m[2] })));
+let n = 0;
+md.renderer.rules.heading_open = (t, i) => t[i].tag === 'h1' || t[i].tag === 'h2' ? `<${t[i].tag} id="h${n++}">` : `<${t[i].tag}>`;
+const body = src.map(s => `<section>${md.render(s)}</section>`).join('');
+const toc = pages => multi ? `<nav class="toc"><p class="toc-title">차례</p>${heads.map((h, i) =>
+  `<a class="l${h.level}" href="#h${i}"><span>${esc(h.text)}</span><i></i><b>${pages[i] ?? '00'}</b></a>`).join('')}</nav>` : '';
 const tmp = resolve(root, `.${ch}.html`);
-writeFileSync(tmp, html);
+const out = resolve(root, `pdf/${ch}.pdf`);
 mkdirSync(resolve(root, 'pdf'), { recursive: true });
 const b = await chromium.launch();
-const p = await b.newPage();
-await p.goto(pathToFileURL(tmp).href);
-await p.evaluate(() => document.fonts.ready);
-await p.pdf({
-  path: resolve(root, `pdf/${ch}.pdf`), width: '182mm', height: '257mm', printBackground: true, displayHeaderFooter: true,
-  outline: true, tagged: true,
-  margin: { top: '22mm', bottom: '20mm', left: '22mm', right: '20mm' }, headerTemplate: '<span></span>',
-  footerTemplate: `<div style="width:100%;padding:0 20mm 0 22mm;font:8px Pretendard,sans-serif;color:#777;display:flex;justify-content:space-between"><span>${title}</span><span class="pageNumber"></span></div>`,
-});
+
+async function render(pages) {
+  writeFileSync(tmp, `<!doctype html><html lang="ko"><meta charset="utf-8"><title>${footer || '차례'}</title>
+<base href="${pathToFileURL(root)}/">
+<link rel="stylesheet" href="node_modules/katex/dist/katex.min.css"><link rel="stylesheet" href="style.css">
+<body>${toc(pages)}${body}</body></html>`.replace(/href="#/g, `href="${pathToFileURL(tmp).href}#`));
+  const p = await b.newPage();
+  await p.goto(pathToFileURL(tmp).href);
+  await p.evaluate(() => document.fonts.ready);
+  await p.pdf({
+    path: out, width: '182mm', height: '257mm', printBackground: true, displayHeaderFooter: true, outline: true, tagged: true,
+    margin: { top: '22mm', bottom: '20mm', left: '22mm', right: '20mm' }, headerTemplate: '<span></span>',
+    footerTemplate: `<div style="width:100%;padding:0 20mm 0 22mm;font:8px Pretendard,sans-serif;color:#777;display:flex;justify-content:space-between"><span>${footer}</span><span class="pageNumber"></span></div>`,
+  });
+  await p.close();
+}
+
+await render([]);
+if (multi) { // 한 번 찍어 제목이 놓인 쪽을 찾고 차례에 채워 다시 찍는다
+  const squash = s => s.replace(/\s/g, '');
+  const text = execFileSync('pdftotext', ['-layout', out, '-'], { encoding: 'utf8' }).split('\f').map(squash);
+  let from = text.findIndex((s, i) => i > 0 && s.includes(squash(heads[0].text)));
+  const pages = heads.map(h => {
+    const at = text.findIndex((s, i) => i >= from && s.includes(squash(h.text)));
+    if (at < 0) throw new Error(`차례에 넣을 제목을 찾지 못했다: ${h.text}`);
+    from = at;
+    return at + 1;
+  });
+  await render(pages);
+}
 await b.close();
 rmSync(tmp);
