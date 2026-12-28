@@ -260,7 +260,7 @@ for index, value in enumerate(datasets):      # 데이터셋마다
     for name, model in all:                   # 모든 모델마다
         try:
             scores = cross_val_score(model(), x_train, y_train, cv=kfold)
-            y_pred = cross_val_predict(model(), x_test, y_test, cv=kfold)
+            y_pred = cross_val_predict(model(), x_test, y_test, cv=kfold)   # ⚠ 아래 설명
             acc = accuracy_score(y_test, y_pred)
             # 이름·점수 모아두기
         except: continue                      # 오류 모델은 건너뜀
@@ -269,6 +269,7 @@ for index, value in enumerate(datasets):      # 데이터셋마다
 
 - **이중 for문**: 바깥은 데이터셋(4개), 안쪽은 모든 분류 모델. 데이터마다 전 모델을 교차검증해 **`np.argmax`로 최고 성능 모델**을 뽑는다.
 - 분류라서 어제 배운 **`StratifiedKFold`**(클래스 비율 유지)를 쓴다. `try/except: continue`로 에러 모델은 조용히 건너뛴다.
+- **⚠ 모델은 교차검증 점수(`scores`의 평균)로 골라야 한다.** 위 코드의 `acc`는 test를 다시 나눠 학습한 새 모델의 점수라 최종 평가가 아니고, test 점수로 최고 모델을 고르면 그 점수가 부풀려진다. `np.mean(scores)`가 가장 높은 모델을 고른 뒤, 그 모델만 train으로 `fit`하고 test로 한 번 확인한다.
 
 ## 10. m07 — for문으로 수동 튜닝
 
@@ -293,6 +294,11 @@ print("최고 점수 :", best_score, "/ 최적 매개변수 :", best_parameters)
 
 - **하이퍼파라미터**: 학습률(`learning_rate`)·트리 깊이(`max_depth`)처럼 **학습 전에 사람이 정하는 값**. 값에 따라 성능이 크게 달라진다.
 - **이중 for로 모든 조합(5×5=25가지)을 전부 시도**하고, 점수가 갱신될 때마다 최고 조합을 기록한다. 직관적이지만 **코드로 일일이 짜야 하고 교차검증도 안 들어간** 방식이다.
+- **⚠ test 점수로 최고 조합을 고르는 점이 문제다.** 조합을 많이 시험할수록 우연히 test에 잘 맞는 조합이 뽑혀 점수가 부풀려진다. 고를 때는 train의 교차검증 점수를 쓰고 test는 마지막에 한 번만 쓴다.
+
+```python
+score = np.mean(cross_val_score(model, x_train, y_train, cv=kfold))   # fit·score 두 줄 대신
+```
 
 ## 11. m08 — GridSearchCV 자동 튜닝
 
@@ -328,4 +334,4 @@ print("model.score :", model.score(x_test, y_test))  # test로 최종 평가
 
 ## 한 줄 요약
 
-> **NPU LLM**: OpenAI SDK 대신 **LangChain `ChatOpenAI`** 로도 NPU 서버에 붙을 수 있고(`base_url`만 로컬), `llm.invoke`/`llm.stream`으로 추론·스트리밍(조각씩 실시간 출력, `end=""`·`flush=True`)한다. 처리량은 **TPS = 출력토큰/시간**으로 재고, 반복되는 설정은 `get_llm()` 함수로 **모듈화**해 import 재사용한다. **파이썬 모듈/패키지**: `.py`는 모듈·폴더는 패키지이고 `import`로 재사용하는데, 파일 끝의 호출은 import 시에도 실행되므로 **`if __name__=='__main__':`** 으로 직접 실행 때만 돌게 막는다(핵심 관용구). `import 모듈` vs `from 모듈 import 함수`, 폴더는 `import 패키지.모듈`·`from 패키지 import 모듈`로 접근한다. **하이퍼파라미터 튜닝**: 수동 for문(m07)으로 모든 조합을 돌려 best를 찾던 것을, **`GridSearchCV`(격자 탐색 + 교차검증)** 로 자동화해 `best_params_`·`best_score_`를 얻고 test로 최종 평가한다(조합 수 × fold 수만큼 학습하므로 느리지만 체계적).
+> **NPU LLM**: OpenAI SDK 대신 **LangChain `ChatOpenAI`** 로도 NPU 서버에 붙을 수 있고(`base_url`만 로컬), `llm.invoke`/`llm.stream`으로 추론·스트리밍(조각씩 실시간 출력, `end=""`·`flush=True`)한다. 처리량은 **TPS = 출력토큰/시간**으로 재고, 반복되는 설정은 `get_llm()` 함수로 **모듈화**해 import 재사용한다. **파이썬 모듈/패키지**: `.py`는 모듈·폴더는 패키지이고 `import`로 재사용하는데, 파일 끝의 호출은 import 시에도 실행되므로 **`if __name__=='__main__':`** 으로 직접 실행 때만 돌게 막는다(핵심 관용구). `import 모듈` vs `from 모듈 import 함수`, 폴더는 `import 패키지.모듈`·`from 패키지 import 모듈`로 접근한다. **하이퍼파라미터 튜닝**: 수동 for문(m07)으로 모든 조합을 돌려 best를 찾던 것(test 점수로 골라 점수가 부풀려질 수 있음)을, **`GridSearchCV`(격자 탐색 + 교차검증)** 로 자동화해 `best_params_`·`best_score_`를 얻고 test로 최종 평가한다(조합 수 × fold 수만큼 학습하므로 느리지만 체계적).

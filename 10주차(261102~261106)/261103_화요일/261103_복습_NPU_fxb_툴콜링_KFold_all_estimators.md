@@ -191,12 +191,22 @@ x_train, x_test, y_train, y_test = train_test_split(x, y, train_size=0.8, strati
 scores = cross_val_score(model, x_train, y_train, cv=kfold)   # ★ train 으로만 교차검증
 print('평균 acc :', round(np.mean(scores),2))
 
-y_predict = cross_val_predict(model, x_test, y_test, cv=kfold) # test 예측값 모으기
+y_predict = cross_val_predict(model, x_test, y_test, cv=kfold) # ⚠ 최종 평가가 아님 (아래 설명)
 acc = accuracy_score(y_test, y_predict)                        # 실제값 vs 예측값
 ```
 
 - **차이의 핵심**: m02는 **전체**로, m03은 **train만** 교차검증하고 **test는 따로 남겨 최종 평가**에 쓴다. m03이 더 올바른 방식이다 — 교차검증은 train 안에서 하고, 모델이 한 번도 못 본 test로 마지막에 확인해야 **진짜 일반화 성능**을 알 수 있다. (어제 말한 "검증셋에 과적합" 문제를 피하는 구조)
 - **`cross_val_predict`**: 교차검증을 돌리면서 **각 샘플의 예측값을 모아서** 돌려준다. `cross_val_score`가 "점수"만 준다면, 이건 "예측값"을 줘서 `accuracy_score`/`r2_score`로 실제값과 직접 비교할 수 있다.
+- **⚠ 위 코드의 마지막 두 줄은 최종 평가가 아니다.** `cross_val_predict(model, x_test, y_test)`는 train으로 배운 모델을 쓰지 않고, **test를 다시 K조각으로 나눠 새 모델을 학습**한다. test로 최종 평가하려면 train으로 `fit`한 모델로 예측해야 한다.
+
+```python
+model.fit(x_train, y_train)            # train 전체로 학습
+y_predict = model.predict(x_test)      # 처음 보는 test 예측
+acc = accuracy_score(y_test, y_predict)
+```
+
+  `cross_val_predict`는 train의 예측을 모아 어디서 틀리는지 볼 때나 스태킹의 입력을 만들 때 쓴다.
+- **스케일러도 조각마다 맞춰야 한다.** train 전체에 스케일러를 먼저 `fit`하고 교차검증하면 검증 조각의 정보가 스케일러에 섞인다. `make_pipeline(RobustScaler(), model)`로 묶어 `cross_val_score`에 넘기면 조각마다 새로 맞춘다.
 - 분류(iris·Santander)는 `accuracy_score`, 회귀(자전거)는 `r2_score`로 평가한다.
 
 ---

@@ -146,6 +146,7 @@ def build_model(drop=0.5, optimizer='adam', activation='relu',
 ```
 
 - 노드 수·드롭아웃·활성화 함수·옵티마이저 등을 **인자로 받아** 모델을 만든다. 인자를 바꾸면 다른 구조의 모델이 나온다 → 이게 튜닝 대상이 된다.
+- (주의: 위 코드의 `lr`은 받기만 하고 쓰지 않는다. `optimizer='adam'`처럼 이름만 넘기면 기본 학습률로 훈련되므로, 학습률까지 튜닝하려면 `Adam(learning_rate=lr)`을 만들어 넘겨야 한다.)
 
 ### 5-2. 탐색할 파라미터 후보 정의
 
@@ -163,7 +164,7 @@ def create_hyperparameter():
 hyperparameters = create_hyperparameter()
 ```
 
-- 각 파라미터의 후보 값들을 딕셔너리로 모은다. 조합 수가 **엄청나게 많다**(배치5 × 옵티마이저3 × 드롭4 × 활성화4 × 노드4⁵ … → 수만 가지). Grid로는 못 돌리고 **Random으로 일부만** 뽑아야 한다.
+- 각 파라미터의 후보 값들을 딕셔너리로 모은다. 조합 수가 **엄청나게 많다**(배치5 × 옵티마이저3 × 드롭4 × 활성화4 × 노드4⁵ = 약 24만 6천 가지). Grid로는 못 돌리고 **Random으로 일부만** 뽑아야 한다.
 
 ### 5-3. 케라스 모델을 sklearn이 쓰도록 감싸기(wrapper)
 
@@ -181,7 +182,7 @@ model = RandomizedSearchCV(keras_model, hyperparameters, cv=3,
 ```
 
 - **`KerasRegressor(build_fn=...)`**: `RandomizedSearchCV`는 사이킷런 도구라 케라스 모델을 그대로 못 받는다. **케라스 모델을 sklearn 모델처럼 보이게 감싸는 어댑터(wrapper)** 가 `KerasRegressor`다. `build_fn`에 모델 생성 함수를 넘긴다. (분류면 `KerasClassifier`)
-- 이렇게 감싸면 사이킷런의 Search에 넣어 똑같이 튜닝할 수 있다. `n_iter=10`으로 수만 조합 중 10개만 시도한다.
+- 이렇게 감싸면 사이킷런의 Search에 넣어 똑같이 튜닝할 수 있다. `n_iter=10`으로 약 24만 6천 조합 중 10개만 시도한다.
 
 ### 5-4. 학습 — 케라스 학습 옵션을 fit에 전달
 
@@ -199,10 +200,10 @@ print('best_score :', model.best_score_)
 
 - `fit`에 **케라스 학습 인자**(`epochs`, `callbacks`, `validation_split`)를 그대로 넘긴다. 각 조합을 학습할 때 EarlyStopping·ReduceLROnPlateau가 적용된다.
 - 결과로 **최적의 하이퍼파라미터 조합**(`best_params_`)과 그 성능을 얻는다.
-- (참고: `tensorflow.keras.wrappers.scikit_learn`의 `KerasRegressor`는 과거 방식이다. 최신 환경에서는 별도 패키지 `scikeras`의 `KerasRegressor`를 쓰기도 한다. 교육 환경의 버전에 맞춰 둔 코드다.)
+- (참고: `tensorflow.keras.wrappers.scikit_learn`의 `KerasRegressor`는 과거 방식이라 최신 텐서플로에서는 import 오류가 난다. 케라스 3에는 `keras.wrappers`의 `SKLearnRegressor`·`SKLearnClassifier`가 있다. 이쪽은 `node1` 같은 인자를 하나씩 후보로 적을 수 없고 `{'model_kwargs': [{'node1': 64}, {'node1': 128}]}`처럼 묶음으로 나열해야 한다. 별도 패키지 `scikeras`의 `KerasRegressor`를 쓰는 방법도 있다. 위 코드는 교육 환경의 버전에 맞춘 것이다.)
 
 ---
 
 ## 6. 한 줄 요약
 
-> **RandomizedSearchCV**는 GridSearchCV가 "모든 조합"을 보는 것과 달리, **무작위로 `n_iter`개 조합만** 교차검증해 훨씬 빠르게 최적값을 찾는다(digits에서 성능은 같고 시간은 절반). 조합이 많을수록 유리하며, `random_state`로 재현을 고정하고 `refit=True`로 최적 조합을 전체 train에 재학습한다. 회귀에 쓸 땐 `XGBRegressor`·`KFold`·R²로 바꾸고 `stratify`를 뺀다. **케라스(딥러닝) 모델**은 파라미터가 매우 많아 Random이 특히 맞는데, 모델을 `build_model()` 함수로 만들고 후보를 딕셔너리로 정의한 뒤 **`KerasRegressor`로 감싸(wrapper)** 사이킷런의 Search에 넣어 튜닝한다(`fit`에 epochs·callbacks 전달).
+> **RandomizedSearchCV**는 GridSearchCV가 "모든 조합"을 보는 것과 달리, **무작위로 `n_iter`개 조합만** 교차검증해 훨씬 빠르게 최적값을 찾는다(digits에서 성능은 같고 시간은 절반). 조합이 많을수록 유리하며, `random_state`로 재현을 고정하고 `refit=True`로 최적 조합을 전체 train에 재학습한다. 회귀에 쓸 땐 `XGBRegressor`·`KFold`·R²로 바꾸고 `stratify`를 뺀다. **케라스(딥러닝) 모델**은 파라미터가 매우 많아 Random이 특히 맞는데, 모델을 `build_model()` 함수로 만들고 후보를 딕셔너리로 정의한 뒤 **`KerasRegressor`로 감싸(wrapper)** 사이킷런의 Search에 넣어 튜닝한다(`fit`에 epochs·callbacks 전달). 이 wrapper는 옛 버전용이고 케라스 3에서는 `SKLearnRegressor`로 바뀌었다.

@@ -31,12 +31,19 @@ model = XGBRegressor()
 model.set_params(**parameters, early_stopping_rounds=20)   # 파라미터 한 번에 적용
 
 model.fit(x_train, y_train,
-          eval_set=[(x_test, y_test)],   # 조기 종료를 판단할 검증 데이터
+          eval_set=[(x_test, y_test)],   # 조기 종료를 판단할 데이터 (⚠ test 사용, 아래 설명)
           verbose=1)
 ```
 
 - **`set_params(**parameters)`**: 딕셔너리로 모아둔 하이퍼파라미터를 **`**`(언패킹)** 로 한 번에 적용한다. 모델 생성과 파라미터 설정을 분리하는 방식이다.
-- **`early_stopping_rounds=20`**: **검증 점수가 20번(라운드) 동안 나아지지 않으면 학습을 조기 종료**한다. `n_estimators=2000`으로 크게 잡아도, 성능이 더 안 오르면 알아서 멈춰 **과적합과 낭비를 막는다.** 이 판단을 위해 `fit`에 **`eval_set=[(x_test, y_test)]`**(검증 데이터)를 넘긴다.
+- **`early_stopping_rounds=20`**: **검증 점수가 20번(라운드) 동안 나아지지 않으면 학습을 조기 종료**한다. `n_estimators=2000`으로 크게 잡아도, 성능이 더 안 오르면 알아서 멈춰 **과적합과 낭비를 막는다.** 이 판단을 위해 `fit`에 **`eval_set`** 을 넘긴다.
+- **⚠ `eval_set`에 test를 넣으면 안 된다.** test 점수가 가장 좋은 순간에 멈추므로 그 뒤에 잰 test 점수는 부풀려진다. train에서 검증 데이터를 따로 떼어 쓰는 것이 맞다. 아래 R² 0.819도 이 방식으로 얻은 값이라 실제 실력보다 조금 높을 수 있다.
+
+```python
+x_tr, x_val, y_tr, y_val = train_test_split(x_train, y_train, train_size=0.8, random_state=333)
+model.fit(x_tr, y_tr, eval_set=[(x_val, y_val)], verbose=1)
+print(model.score(x_test, y_test))     # test는 마지막에 한 번만
+```
 - XGB 주요 하이퍼파라미터: `learning_rate`(학습률), `max_depth`(트리 깊이), `gamma`·`min_child_weight`(분기 조건), `subsample`·`colsample_*`(샘플·특성 비율), `reg_alpha`·`reg_lambda`(규제).
 
 ## 1. m19 — joblib
@@ -146,10 +153,12 @@ sns.heatmap(df.corr(), annot=True, square=True, cbar=True); plt.show()
 | **pickle** | `pickle.dump(model, open(경로,'wb'))` | `pickle.load(open(경로,'rb'))` | 파이썬 범용 객체 직렬화 |
 | **xgboost** | `model.save_model('*.json')` | 빈 모델 만든 뒤 `model.load_model(...)` | XGB 자체 포맷, 버전·환경 호환성 좋음 |
 
+- **⚠ joblib·pickle 파일은 믿을 수 있는 것만 연다.** 불러오는 순간 파일 안의 코드가 실행될 수 있다. 저장할 때와 라이브러리 버전이 다르면 읽지 못할 수도 있으니 버전을 함께 적어 둔다.
+- 스케일러를 썼다면 모델만 저장하지 말고 `make_pipeline`으로 묶어 **함께 저장**한다.
 - 셋 다 **"학습한 모델을 파일로 보관 → 재학습 없이 복원"** 이라는 목적은 같다. sklearn 계열은 joblib/pickle, XGBoost는 자체 `save_model`이 무난하다. **저장과 로드의 경로·확장자는 반드시 일치**시켜야 한다.
 
 ---
 
 ## 한 줄 요약
 
-> **모델 저장·불러오기**는 학습을 마친 모델을 파일로 보관해 재학습 없이 재사용하는 기능으로, **joblib**(`dump`/`load`, 대용량 배열에 효율적)·**pickle**(`dump`/`load`에 `open(경로,'wb'/'rb')`, 파이썬 범용)·**xgboost 자체**(`save_model`/`load_model`, 불러올 땐 빈 모델 먼저 생성) 세 방식이 있고 저장·로드 경로는 정확히 일치해야 한다. 공통으로 쓴 XGB 학습에서는 `set_params(**파라미터)`로 하이퍼파라미터를 한 번에 적용하고 **`early_stopping_rounds`+`eval_set`** 으로 검증 점수가 개선되지 않으면 조기 종료했다. **상관계수**는 두 변수가 함께 변하는 정도를 −1~1로 나타낸 값(+1 양의 상관, −1 음의 상관, 0 무상관)으로, **`df.corr()`** 로 상관관계 행렬을 구해 **`seaborn.heatmap`**(`annot`·`square`·`cbar`)으로 시각화하며, 선형 관계의 세기·방향만 보여줄 뿐 인과를 뜻하지는 않는다.
+> **모델 저장·불러오기**는 학습을 마친 모델을 파일로 보관해 재학습 없이 재사용하는 기능으로, **joblib**(`dump`/`load`, 대용량 배열에 효율적)·**pickle**(`dump`/`load`에 `open(경로,'wb'/'rb')`, 파이썬 범용)·**xgboost 자체**(`save_model`/`load_model`, 불러올 땐 빈 모델 먼저 생성) 세 방식이 있고 저장·로드 경로는 정확히 일치해야 한다. 공통으로 쓴 XGB 학습에서는 `set_params(**파라미터)`로 하이퍼파라미터를 한 번에 적용하고 **`early_stopping_rounds`+`eval_set`**(test가 아니라 따로 뗀 검증 데이터)으로 검증 점수가 개선되지 않으면 조기 종료했다. **상관계수**는 두 변수가 함께 변하는 정도를 −1~1로 나타낸 값(+1 양의 상관, −1 음의 상관, 0 무상관)으로, **`df.corr()`** 로 상관관계 행렬을 구해 **`seaborn.heatmap`**(`annot`·`square`·`cbar`)으로 시각화하며, 선형 관계의 세기·방향만 보여줄 뿐 인과를 뜻하지는 않는다.
