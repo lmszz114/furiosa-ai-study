@@ -97,7 +97,7 @@ class Model(nn.Module):                    # ★ nn.Module 상속
         self.linear2 = nn.Linear(64, 32)
         self.leakyrelu = nn.LeakyReLU()
         self.linear3 = nn.Linear(32, 16)
-        self.linear4 = nn.Linear(16, 3)
+        self.linear4 = nn.Linear(16, output_dim)   # 실습 코드는 3으로 적혀 있음(아래 보충)
 
     def forward(self, x):                   # ★ 순전파: 데이터가 층을 통과하는 흐름
         x = self.linear1(x)
@@ -110,6 +110,7 @@ class Model(nn.Module):                    # ★ nn.Module 상속
 
 model = Model(4, 3).to(DEVICE)
 ```
+- (보충) 실습 코드는 마지막 층을 `nn.Linear(16, 3)`으로 **숫자를 직접** 적어 인자로 받은 `output_dim`이 쓰이지 않는다. iris는 3종이라 우연히 맞지만 `Model(4, 5)`로 불러도 출력은 3개다. `output_dim`을 써야 다른 문제에도 그대로 쓸 수 있다. cancer의 `nn.Linear(10, 1)`도 같다.
 
 ## 4. `__init__` / `forward` 구조
 
@@ -129,7 +130,7 @@ model = Model(4, 3).to(DEVICE)
 | class00_iris | 다중분류(3) | `Model(4, 3)` | 활성화 없음 | `CrossEntropyLoss` | `argmax`→`accuracy_score` |
 | class08_wine | 다중분류(3) | `Model(13, 3)` | 활성화 없음 | `CrossEntropyLoss` | `argmax`→`accuracy_score` |
 | class01_california | 회귀 | `Model(8, 1)` | 활성화 없음 | `MSELoss` | `r2_score` |
-| class06_cancer | 이진분류 | `Model(30, 1)` | **`Sigmoid`** | `BCELoss` | `np.round`→`accuracy_score` |
+| class06_cancer | 이진분류 | `Model(30, 1)` | **`Sigmoid`** | `BCELoss`(권장: Sigmoid 없이 `BCEWithLogitsLoss`) | `np.round`→`accuracy_score` |
 
 - **다중분류**(iris·wine): 출력 = 클래스 수, forward 끝에 활성화 없음(softmax는 `CrossEntropyLoss` 내장), 라벨 `long`, 예측 `argmax`.
 - **회귀**(california): 출력 1, 활성화 없음, `MSELoss`, `r2_score`.

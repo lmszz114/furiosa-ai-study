@@ -43,7 +43,7 @@ test_loader  = DataLoader(test_set, 100, shuffle=False)    # 평가는 섞을 �
 len(train_loader)   # 4  ← 398개를 100씩 → 배치 4개(100,100,100,98)
 ```
 
-- **`DataLoader(dataset, batch_size, shuffle)`**: 데이터셋을 `batch_size`씩 묶은 **순회 가능한(iterable) 객체**를 만든다. **`shuffle=True`** 면 매 epoch마다 순서를 섞는다(학습용). 평가용은 순서가 상관없어 `shuffle=False`.
+- **`DataLoader(dataset, batch_size, shuffle)`**: 데이터셋을 `batch_size`씩 묶은 **순회 가능한(iterable) 객체**를 만든다. **`shuffle=True`** 면 매 epoch마다 순서를 섞는다(학습용). 평가용은 섞을 이유가 없어 `shuffle=False`. 특히 예측만 모아 원래 `y_test`와 비교할 때 섞으면 짝이 어긋난다.
 - **`len(train_loader)`** 는 배치 개수(398÷100 → 4개). 이전에 `randperm`+슬라이싱으로 손수 하던 미니배치 나누기를 **DataLoader가 대신** 해준다 — 이게 PyTorch 표준 방식이다.
 - `for x_batch, y_batch in train_loader:` 처럼 돌리면 배치가 `(x묶음, y묶음)`으로 하나씩 나온다. (참고로 한 개만 꺼내 보려면 `next(iter(train_loader))`. 예전 `iterator.next()`는 파이썬 버전이 올라가며 없어져 `next(iterator)`를 쓴다.)
 
@@ -62,14 +62,18 @@ def train(model, criterion, optimizer, loader):
         loss.backward()                   # 기울기 계산
         optimizer.step()                  # 가중치 갱신
         total_loss += loss.item()
-    return total_loss / len(loader)       # 배치 평균 loss
+    return total_loss / len(loader)       # 배치 평균 loss (근삿값, 아래 참고)
 
 for epoch in range(1, 101):
     loss = train(model, criterion, optimizer, train_loader)
 ```
 
 - **`for x_batch, y_batch in loader`**: 한 epoch 동안 배치를 차례로 꺼내 각 배치마다 `zero_grad→forward→loss→backward→step`을 수행한다. 한 epoch = 전체 데이터를 배치 수만큼 나눠 여러 번 갱신.
-- **`total_loss / len(loader)`**: 배치별 loss를 더해 배치 수로 나눠 **그 epoch의 평균 loss**를 낸다(배치가 4개면 4로 나눔).
+- **`total_loss / len(loader)`**: 배치별 loss를 더해 배치 수로 나눠 **그 epoch의 평균 loss**를 낸다(배치가 4개면 4로 나눔). 다만 마지막 배치의 크기가 다르면 **정확한 평균이 아니다.** 평가 데이터 171개를 100개씩 나누면 71개짜리 배치가 100개짜리와 같은 무게로 더해진다. 정확히 구하려면 개수를 곱해 더한 뒤 전체 개수로 나눈다(12/3에 직접 만든 미니배치 코드가 이 방식이다).
+  ```python
+  total_loss += loss.item() * len(x_batch)
+  return total_loss / len(loader.dataset)
+  ```
 
 ## 4. 배치 단위 평가 (torch.cat)
 
@@ -126,11 +130,11 @@ class Model(nn.Module):
         return x
 ```
 
-- **`nn.Dropout(0.2)`**: 학습할 때 그 지점의 뉴런 출력 중 **20%를 무작위로 0으로** 만든다. 매번 다른 뉴런이 꺼지므로, 모델이 몇몇 뉴런에만 의존하지 못하고 **더 일반화된 특징**을 배운다(과적합↓).
+- **`nn.Dropout(0.2)`**: 학습할 때 그 지점의 뉴런 출력 중 **20%를 무작위로 0으로** 만든다. 매번 다른 뉴런이 꺼지므로, 모델이 몇몇 뉴런에만 의존하지 못하고 **더 일반화된 특징**을 배운다(과적합↓). 남은 출력은 `1/(1-0.2)=1.25`배로 키워 전체 크기를 맞춘다.
 - **`model.train()` ↔ `model.eval()` 이 중요한 이유**: Dropout은 **학습할 때만** 작동하고 **평가·예측 때는 꺼져야** 한다(모든 뉴런을 다 써서 안정적으로 예측). `model.train()`이면 Dropout이 켜지고 `model.eval()`이면 자동으로 꺼진다 — 그래서 train/evaluate 함수에서 모드를 반드시 전환한다. (BatchNormalization도 같은 이유로 모드에 따라 동작이 다르다.)
 
 ---
 
 ## 한 줄 요약
 
-> **`TensorDataset(x, y)`** 로 입력·정답을 행 단위로 묶고, **`DataLoader(dataset, batch_size, shuffle)`** 로 배치 단위로 꺼내 쓴다(`len(loader)`=배치 수, `shuffle=True`는 학습용) — 이전에 `randperm`으로 손수 하던 미니배치를 대신하는 PyTorch 표준이다. 학습·평가 함수는 `loader`를 받아 **`for x_batch, y_batch in loader`** 로 배치를 돌며, 학습은 배치마다 `zero_grad→forward→backward→step` 후 `total_loss/len(loader)`로 평균 loss를 내고, 평가는 배치별 예측을 **`torch.cat(..., dim=0)`** 으로 합쳐 `accuracy_score`에 넣는다(이진분류는 `np.round`로 0/1). **`nn.Dropout(0.2)`** 는 학습 중 뉴런 20%를 무작위로 꺼 과적합을 막는 규제로, `model.train()`에서만 작동하고 `model.eval()`에서 자동 비활성화되므로 모드 전환이 필수다.
+> **`TensorDataset(x, y)`** 로 입력·정답을 행 단위로 묶고, **`DataLoader(dataset, batch_size, shuffle)`** 로 배치 단위로 꺼내 쓴다(`len(loader)`=배치 수, `shuffle=True`는 학습용) — 이전에 `randperm`으로 손수 하던 미니배치를 대신하는 PyTorch 표준이다. 학습·평가 함수는 `loader`를 받아 **`for x_batch, y_batch in loader`** 로 배치를 돌며, 학습은 배치마다 `zero_grad→forward→backward→step` 후 `total_loss/len(loader)`로 평균 loss를 내고(배치 크기가 다르면 개수로 가중해야 정확), 평가는 배치별 예측을 **`torch.cat(..., dim=0)`** 으로 합쳐 `accuracy_score`에 넣는다(이진분류는 `np.round`로 0/1). **`nn.Dropout(0.2)`** 는 학습 중 뉴런 20%를 무작위로 꺼 과적합을 막는 규제로, `model.train()`에서만 작동하고 `model.eval()`에서 자동 비활성화되므로 모드 전환이 필수다. `no_grad()`는 기울기 기록만 끄고 Dropout은 끄지 않으므로 평가할 때는 `eval()`과 `no_grad()`를 둘 다 쓴다.

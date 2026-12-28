@@ -40,7 +40,8 @@ optimizer = optim.Adam(model.parameters(), lr=0.01)
 ```
 
 - **출력 노드 수 = 클래스 수**(3개). 각 노드가 "그 클래스일 점수(logit)"를 낸다.
-- **출력층에 Softmax를 붙이지 않는다**: `nn.CrossEntropyLoss`가 **내부에서 softmax(확률 변환) + 로그 손실을 함께** 계산한다. 그래서 모델은 softmax 전의 **원시 점수(logit)** 만 내보내면 된다. (어제 이진분류에서 출력층에 `nn.Sigmoid()`를 붙이고 `BCELoss`를 쓴 것과 대비 — 다중분류는 활성화를 빼고 `CrossEntropyLoss`에 맡긴다.)
+- **출력층에 Softmax를 붙이지 않는다**: `nn.CrossEntropyLoss`가 **내부에서 softmax(확률 변환) + 로그 손실을 함께** 계산한다. 그래서 모델은 softmax 전의 **원시 점수(logit)** 만 내보내면 된다. (어제 이진분류에서 출력층에 `nn.Sigmoid()`를 붙이고 `BCELoss`를 쓴 것과 대비 — 다중분류는 활성화를 빼고 `CrossEntropyLoss`에 맡긴다. 이진분류도 `BCEWithLogitsLoss`를 쓰면 똑같이 활성화를 뺀다.)
+- **실수로 `Softmax`를 붙이면** 두 번 적용된다. 오류는 나지 않지만 loss가 충분히 내려가지 않고 기울기도 약해진다(iris로 해 보니 loss 0.05 → 0.58).
 - **CrossEntropyLoss(교차 엔트로피)**: 다중분류의 표준 손실. "정답 클래스의 예측 확률이 낮을수록 손실이 크다"로, 정답을 높은 확률로 맞히도록 학습시킨다.
 
 ### 예측과 정확도 — argmax
@@ -76,7 +77,7 @@ score = accuracy_score(y_test.cpu().numpy(), y_predict.cpu().numpy())
 |---|---|---|
 | 출력 노드 수 | 1개 | **클래스 수**(iris=3) |
 | 출력층 활성화 | **`Sigmoid`** | **없음**(logit 그대로) |
-| 손실 함수 | **`BCELoss`** | **`CrossEntropyLoss`**(softmax 내장) |
+| 손실 함수 | **`BCELoss`** (권장: Sigmoid 없이 `BCEWithLogitsLoss`) | **`CrossEntropyLoss`**(softmax 내장) |
 | 정답 라벨 dtype | `float32` | **`long`(정수)**, 원-핫 불필요 |
 | 예측 후처리 | `확률 > 0.5` → 0/1 | **`argmax(dim=1)`** → 클래스 번호 |
 
@@ -93,11 +94,11 @@ import random
 SEED = 333
 random.seed(SEED)              # 파이썬 기본 random
 np.random.seed(SEED)           # numpy 난수
-torch.manual_seed(SEED)        # torch (CPU) 난수
-torch.cuda.manual_seed(SEED)   # torch (GPU) 난수
+torch.manual_seed(SEED)        # torch 난수 (CPU와 GPU 모두)
+torch.cuda.manual_seed(SEED)   # torch (GPU) 난수 — 위 줄에 이미 포함돼 없어도 된다
 ```
 
-- **난수를 쓰는 라이브러리마다 각각 시드를 박아야** 한다: 파이썬 `random`, `numpy`, `torch`(CPU), `torch.cuda`(GPU). 하나라도 빠지면 그 부분은 여전히 매번 달라진다.
+- **난수를 쓰는 라이브러리마다 각각 시드를 박아야** 한다: 파이썬 `random`, `numpy`, `torch`. 하나라도 빠지면 그 부분은 여전히 매번 달라진다. 단 `torch.manual_seed`는 **모든 장치(CPU·GPU)** 의 시드를 한꺼번에 고정하므로 `torch.cuda.manual_seed`는 덧붙인 것이다.
 - 같은 `SEED`로 고정하면, 가중치 초기값·셔플 순서가 매번 동일해져 **실행할 때마다 똑같은 결과**가 나온다. (케라스에서 하던 시드 고정과 같은 목적.)
 - (참고) `train_test_split`의 `random_state`, 모델 설정 등 다른 난수 요소도 고정돼 있어야 완전히 같은 결과가 재현된다. GPU 연산은 일부 비결정적 요소가 남아 미세하게 달라질 수 있다.
 
@@ -105,4 +106,4 @@ torch.cuda.manual_seed(SEED)   # torch (GPU) 난수
 
 ## 한 줄 요약
 
-> **다중분류(PyTorch)** 는 출력 노드를 **클래스 수**만큼 두고 **출력층에 활성화 함수를 붙이지 않으며**(softmax는 `nn.CrossEntropyLoss` 안에 포함), 정답 라벨은 **정수(`long`)** 로 넣는다(원-핫 불필요). 예측은 **`torch.argmax(출력, dim=1)`** 으로 클래스별 점수 중 최댓값 인덱스를 골라 클래스 번호를 얻고, 정확도는 `(pred==y).float().mean()` 또는 sklearn `accuracy_score`(`.cpu().numpy()` 변환)로 구한다. 이진분류(Sigmoid+BCELoss+float+`>0.5`)와의 차이를 "출력층 활성화 없음·CrossEntropyLoss·long·argmax" 네 가지로 기억한다. **랜덤 시드 고정**은 `random`·`numpy`·`torch`·`torch.cuda` 각각에 같은 시드를 박아 매 실행 결과를 재현하는 것으로, 코드 비교·디버깅에 필수다.
+> **다중분류(PyTorch)** 는 출력 노드를 **클래스 수**만큼 두고 **출력층에 활성화 함수를 붙이지 않으며**(softmax는 `nn.CrossEntropyLoss` 안에 포함), 정답 라벨은 **정수(`long`)** 로 넣는다(원-핫 불필요). 예측은 **`torch.argmax(출력, dim=1)`** 으로 클래스별 점수 중 최댓값 인덱스를 골라 클래스 번호를 얻고, 정확도는 `(pred==y).float().mean()` 또는 sklearn `accuracy_score`(`.cpu().numpy()` 변환)로 구한다. 이진분류(Sigmoid+BCELoss+float+`>0.5`)와의 차이를 "출력층 활성화 없음·CrossEntropyLoss·long·argmax" 네 가지로 기억한다. **랜덤 시드 고정**은 `random`·`numpy`·`torch` 각각에 시드를 박아(`torch.manual_seed`가 GPU까지 고정) 매 실행 결과를 재현하는 것으로, 코드 비교·디버깅에 필수다.

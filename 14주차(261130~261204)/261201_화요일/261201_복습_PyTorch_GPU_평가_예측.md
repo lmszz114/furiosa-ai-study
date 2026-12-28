@@ -101,7 +101,7 @@ print("최종 loss : ", last_loss)   # 예: 0.0494...
 Keras의 `model.predict`처럼, 학습한 모델에 **새 입력**을 넣어 결과를 얻는다.
 
 ```python
-result = model(torch.Tensor([[4]]))       # x=4일 때 예측
+result = model(torch.Tensor([[4]]))       # x=4일 때 예측 (실습 코드. 권장하는 형태는 아래)
 print("4의 예측값 : ", result)             # tensor([[3.5542]], grad_fn=<AddmmBackward0>)
 print("4의 예측값 : ", result.item())      # 3.5542...  ← 숫자만
 ```
@@ -109,10 +109,15 @@ print("4의 예측값 : ", result.item())      # 3.5542...  ← 숫자만
 - 입력도 모델과 **같은 형태(2차원 `[[4]]`)** 로 넣는다(학습 때 `[3,1]`이었던 것과 동일한 구조).
 - 출력은 **텐서**라 `tensor([[3.5542]], grad_fn=...)` 형태로 나오고, **`.item()`** 으로 **파이썬 숫자 하나**만 꺼낸다. `grad_fn=<AddmmBackward0>`은 이 텐서가 어떤 연산(선형층의 행렬곱+덧셈)으로 계산됐는지 기록된 흔적으로, 자동 미분을 위한 것이다.
 - x=1,2,3 → y=1,2,3을 학습했으니 이상적으론 x=4의 답이 4지만, 100 에폭·SGD로는 아직 3.55 정도다(학습이 더 필요하거나 학습률·에폭을 올리면 4에 가까워진다).
-- (보충) 예측 입력(`torch.Tensor([[4]])`)도 모델과 같은 장치에 둬야 한다. GPU 환경이면 `.to(DEVICE)`가 필요하고, 엄밀히는 예측도 `torch.no_grad()` 안에서 하는 게 좋다.
+- (보충) 예측 입력(`torch.Tensor([[4]])`)도 모델과 같은 장치에 둬야 한다. GPU 환경이면 `.to(DEVICE)`가 필요하고, 예측도 `torch.no_grad()` 안에서 하는 게 좋다. 답은 같지만 기울기 기록을 만들지 않는다. 권장하는 형태:
+  ```python
+  model.eval()
+  with torch.no_grad():
+      result = model(torch.tensor([[4.]]).to(DEVICE))
+  ```
 
 ---
 
 ## 한 줄 요약
 
-> 어제의 PyTorch 선형회귀에 **GPU·평가·예측**을 더했다. **GPU**는 `DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')`로 장치를 정하고 **`.to(DEVICE)`** 로 모델(과 데이터)을 올린다 — 모델과 데이터는 같은 장치에 있어야 한다. 학습 함수엔 **`model.train()`**, 평가 함수엔 **`model.eval()`** 로 모드를 전환하는데, 이는 Dropout·BatchNorm이 학습/평가 때 다르게 동작하기 때문이다. **평가·예측은 `with torch.no_grad():`** 안에서 수행해 기울기 계산을 꺼 메모리·속도를 아끼고(Keras `evaluate`에 대응), 새 값 예측은 `model(torch.Tensor([[4]]))`로 하되 결과 텐서에서 **`.item()`** 으로 숫자를 꺼낸다(`grad_fn`은 자동미분용 연산 기록).
+> 어제의 PyTorch 선형회귀에 **GPU·평가·예측**을 더했다. **GPU**는 `DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')`로 장치를 정하고 **`.to(DEVICE)`** 로 모델(과 데이터)을 올린다 — 모델과 데이터는 같은 장치에 있어야 한다. 학습 함수엔 **`model.train()`**, 평가 함수엔 **`model.eval()`** 로 모드를 전환하는데, 이는 Dropout·BatchNorm이 학습/평가 때 다르게 동작하기 때문이다. **평가·예측은 `with torch.no_grad():`** 안에서 수행해 기울기 계산을 꺼 메모리·속도를 아끼고(Keras `evaluate`에 대응), 새 값 예측은 `model(torch.tensor([[4.]]).to(DEVICE))`처럼 입력도 같은 장치에 두고 결과 텐서에서 **`.item()`** 으로 숫자를 꺼낸다(`grad_fn`은 자동미분용 연산 기록).
